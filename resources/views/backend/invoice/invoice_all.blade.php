@@ -54,7 +54,7 @@
                                         <tr>
                                             <td>{{ $key + 1 }}</td>
                                             <td>{{ optional($item->payment)->customer->name }}</td>
-                                            <td>{{ $item->invoice_no }}</td>
+                                            <td># {{ $item->invoice_no }}</td>
                                             <td>{{ date('d-m-Y', strtotime($item->date)) }}</td>
                                             <td>{{ $item->description }}</td>
                                             <td>{{ optional($item->payment)->total_amount }}</td>

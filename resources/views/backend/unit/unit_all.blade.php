@@ -27,7 +27,9 @@
                     <div class="card">
                         <div class="card-body">
 
+                            @can('unit.add')
                             <a href="{{ route('unit.add') }}" class="btn btn-dark btn-rounded waves-effect waves-light" style="float:right;"><i class="fas fa-plus-circle"></i> Add Unit</a> <br/><br/>
+                            @endcan
 
                             <h4 class="card-title">Unit All Data</h4>
 
@@ -51,10 +53,12 @@
                                         <td>{{ $key+1 }}</td>
                                         <td>{{ $item->name }}</td>
                                         <td>
+                                            @can('unit.edit')
                                             <a href="{{ route('unit.edit',$item->id) }}" class="btn btn-info btn-sm" title="Edit Data"> <i class="fas fa-edit"></i></a>
-
+                                            @endcan
+                                            @can('unit.delete')
                                             <a href="{{ route('unit.delete',$item->id) }}" class="btn btn-danger btn-sm" title="Delete Data" id="delete"> <i class="fas fa-trash-alt"></i></a>
-
+                                            @endcan
                                         </td>
                                     </tr>
                                 @endforeach

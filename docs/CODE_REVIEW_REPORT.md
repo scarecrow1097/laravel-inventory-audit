@@ -12,7 +12,7 @@
 - **Status:** Confirmed
 - **Affected path:** `POST /admin/purchase/store` → `PurchaseController::PurchaseStore`.
 - **Evidence:** The controller uses the number of submitted category IDs as the loop bound, reads the other parallel arrays by the same index, and saves each `Purchase` immediately at `app/Http/Controllers/Pos/PurchaseController.php:78-98`. The loop is not wrapped in a transaction, and no complete-batch validation occurs before the first save.
-- **Reproduced behavior:** A two-line request with a missing `product_id` on the second line returned HTTP 500 after the first row had already been saved. The in-memory database contained one purchase row after the failed request.
+- **Initial-probe correction:** The first audit probe used a missing `product_id`, which did not prove behavior with an otherwise valid batch. Before application changes, the strengthened probe created real supplier/category/unit/product fixtures and threw a simulated exception during the second purchase model save. The first valid row remained persisted (one row), confirming the same root cause with valid input.
 - **Impact:** A failed request can leave a partially persisted batch while the caller receives an error, making retries or manual recovery ambiguous.
 - **Suggested fix:** Validate every nested line and required field before writing, then persist the complete batch in a database transaction. Avoid parallel arrays if the form can submit a nested line structure, but do not perform an unrelated refactor.
 - **Verification:** Test a valid multi-line request, malformed later line, and database failure. In each failure case, assert that the database contains none of the batch rows; confirm valid requests still create all lines.

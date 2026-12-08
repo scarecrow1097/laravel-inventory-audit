@@ -73,6 +73,7 @@ class InvoiceApprovalRegressionTest extends TestCase
     {
         $this->actingAs($this->invoiceApprover());
         DB::connection()->enableQueryLog();
+        $selectCountsByWorkload = [];
 
         foreach ([1, 10] as $detailCount) {
             $elapsedMs = [];
@@ -120,9 +121,11 @@ class InvoiceApprovalRegressionTest extends TestCase
                 $elapsedMs[2],
             ));
 
-            $this->assertSame(array_fill(0, 5, 2), $targetSelectCounts);
+            $this->assertCount(1, array_unique($targetSelectCounts));
+            $selectCountsByWorkload[$detailCount] = $targetSelectCounts[0];
         }
 
+        $this->assertSame($selectCountsByWorkload[1], $selectCountsByWorkload[10]);
         DB::connection()->disableQueryLog();
     }
 

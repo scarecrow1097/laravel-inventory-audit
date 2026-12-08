@@ -1,0 +1,76 @@
+# Audit Findings: Fixes and Verification
+
+## Baseline preservation
+
+The original reports in `SECURITY_REPORT.md`, `PERFORMANCE_REPORT.md`,
+`DATABASE_REPORT.md`, `CODE_REVIEW_REPORT.md`, `TESTING_REPORT.md`, and
+`AUDIT_SUMMARY.md` remain historical evidence for the original application;
+they have not been overwritten with post-fix claims.
+
+- Original application commit: `d806c3444b6469ccf7a750ba59aa411c147f3d3a`
+- Initial audit reports and probe: `48e160b37d56ad4a1ec5006beed2270343b15499`
+- Strengthened original-code evidence: `5cc5dac506c09306c33cdfc0c720e92a6577b83a`
+- The audit-only probe remains available in Git history at the strengthened-evidence commit. The active suite now asserts correct behavior.
+
+## Finding-by-finding record
+
+### SEC-001 — Authorization on sensitive mutations
+
+- **Baseline evidence:** The original route/controller review found sensitive role, administrator, purchase, and invoice mutations available without permission middleware. The original probes demonstrated role escalation and unauthorized purchase/invoice mutations; see `SECURITY_REPORT.md` and `AUDIT_SUMMARY.md`.
+- **Root cause and impact:** Route authentication alone did not authorize sensitive operations. A caller could grant privileged roles or change inventory and invoice state without the required business permission.
+- **Fix commit:** `4328faa3ee52eac72934e1aceb4875895f04af9a` (`Enforce authorization on sensitive mutations`).
+- **Implementation evidence:** Permission middleware now protects the affected controllers, including role and administrator mutations ([RoleController.php](../app/Http/Controllers/RoleController.php):18-24, [AdminController.php](../app/Http/Controllers/AdminController.php):32-38, [PurchaseController.php](../app/Http/Controllers/Pos/PurchaseController.php):24-36, and [InvoiceController.php](../app/Http/Controllers/Pos/InvoiceController.php):37-43). Non-Super Admins cannot create/rename/delete the reserved role, assign roles with permissions they lack, or grant permissions they do not hold ([RoleController.php](../app/Http/Controllers/RoleController.php):58, 130-131, 177; [AdminController.php](../app/Http/Controllers/AdminController.php):345-359; [RolePermissionController.php](../app/Http/Controllers/RolePermissionController.php):164-176). Permission-definition changes are restricted to Super Admin ([PermissionController.php](../app/Http/Controllers/Pos/PermissionController.php):24).
+- **After verification:** `AuthorizationRegressionTest` denies ordinary users at the affected mutation routes, verifies role/permission escalation is rejected, and verifies permitted users can create purchases and approve invoices. The final full suite passed.
+- **Limitations:** No live site was tested. Existing users need the appropriate existing permissions configured for their intended duties.
+
+### SEC-002 — Invoice deletion method, authorization, and CSRF
+
+- **Baseline evidence:** The original route was `GET /admin/invoice/delete/{id}` and a local authenticated GET probe deleted an invoice; see `SECURITY_REPORT.md`.
+- **Root cause and impact:** A destructive action was exposed as a safe-method link and lacked independent delete authorization.
+- **Fix commit:** `87f8af86b692854608e3733db41419e075a938e9` (`Use authorized CSRF-protected invoice deletion`).
+- **Implementation evidence:** The route is now `DELETE` and has `permission:invoice.delete` middleware ([web.php](../routes/web.php):176; [InvoiceController.php](../app/Http/Controllers/Pos/InvoiceController.php):43, 195). The pending-invoice form sends CSRF and method-spoofing fields ([invoice_pending_list.blade.php](../resources/views/backend/invoice/invoice_pending_list.blade.php):77-79); `invoice.delete` is added by a migration ([2026_12_08_200000_add_invoice_delete_permission.php](../database/migrations/2026_12_08_200000_add_invoice_delete_permission.php):14).
+- **After verification:** The feature tests show GET returns 405, an ordinary user's DELETE is forbidden, and an explicitly permitted DELETE succeeds. In a separate local HTTP run against disposable SQLite, a token-valid unauthorized DELETE returned 403, an authorized DELETE without a token returned 419, and an authorized token-valid DELETE succeeded and removed the invoice. The HTTP run used real session and CSRF middleware; no PHPUnit CSRF pass is claimed because Laravel disables that middleware during tests.
+- **Limitations:** The local working database was not migrated. Run the new permission migration in a controlled deployment and grant `invoice.delete` to intended non-Super-Admin roles.
+
+### ARC-001 — Atomic purchase batches
+
+- **Baseline evidence:** The original write loop saved each purchase line immediately without validating the whole batch or using a transaction. The strengthened original-code probe used valid supplier/category/product fixtures and injected an exception on the second save; the first row remained. See `CODE_REVIEW_REPORT.md` and the audit-only probe in Git history.
+- **Root cause and impact:** A later validation or persistence failure could leave a partial batch, creating ambiguous retry and recovery behavior.
+- **Fix commit:** `f0ee8ffc72cf8113dd31568f4666cceac29595a8` (`Make purchase batches atomic`).
+- **Implementation evidence:** The handler validates array shapes and line indexes before writes and wraps all purchase saves in a transaction ([PurchaseController.php](../app/Http/Controllers/Pos/PurchaseController.php):65-160).
+- **After verification:** `PurchaseWorkflowRegressionTest::test_second_save_failure_rolls_back_the_entire_valid_batch` injects the second-save exception with otherwise valid input and asserts zero purchase rows remain. Valid multi-line submission and malformed batches are also tested. The final suite passed.
+- **Limitations:** The failure is simulated through an Eloquent model event; no external storage or production database was involved.
+
+### DB-001 — Purchase reference integrity
+
+- **Baseline evidence:** The original handler accepted nonexistent supplier, category, and product IDs and persisted them; the product relationship then resolved to `null`. The original purchase migration declared plain integer references without foreign keys. See `DATABASE_REPORT.md`.
+- **Root cause and impact:** Application validation and schema constraints did not enforce that purchase references existed or that the selected product belonged to the submitted supplier and category.
+- **Fix commit:** `6eef6bdd763c52669a631d74cfd40c1cda14a1b6` (`Validate purchase references and add foreign keys`).
+- **Implementation evidence:** The handler batch-loads references, checks existence and product/supplier/category consistency, then writes transactionally ([PurchaseController.php](../app/Http/Controllers/Pos/PurchaseController.php):126-160). The migration adds foreign keys to suppliers, categories, and products with `RESTRICT ON DELETE` ([2026_12_08_210000_add_purchase_foreign_keys.php](../database/migrations/2026_12_08_210000_add_purchase_foreign_keys.php):15-29).
+- **After verification:** Regression tests reject missing and mismatched references, allow valid relationships, and prove that referenced supplier/category/product rows cannot be deleted. The migration and foreign-key behavior were exercised on disposable/in-memory SQLite.
+- **Limitations:** The working `database/audit.sqlite` was not migrated or cleaned. A read-only check before adding the constraints found no purchase orphans or product/reference mismatches in that local database, but deployment data must be checked independently; the migration will fail if existing rows violate the constraints. The migration was not exercised on MySQL. Rollback drops the constraints but intentionally does not narrow the widened integer columns.
+
+### PER-001 — Invoice approval query amplification and stock correctness
+
+- **Baseline evidence:** The original implementation queried each invoice detail and product in a preflight loop, then queried them again in the update loop ([original InvoiceController.php](../app/Http/Controllers/Pos/InvoiceController.php):224-266 at the baseline revision). The authorized original-code probe asserted successful approval and stock effects. It observed four targeted SELECTs per line: 4 for one line and 40 for ten; five-request medians were 2.276 ms and 8.818 ms respectively. The historical method and measurements are retained in `PERFORMANCE_REPORT.md`.
+- **Root cause and impact:** Per-line detail/product lookups amplified database reads as invoice line count grew. Separate per-line stock checks also did not account for aggregate demand when a product appeared more than once.
+- **Fix commit:** `39d7bba7be1afc353a918a73da26dbac7e7fea77` (`Batch invoice approval stock updates`); `6033f5e134855ab5c8d4cfdbf54f6ef271ac6b46` refines the regression assertion to verify constant query scaling without pinning a specific query count.
+- **Implementation evidence:** `ApprovalStore` locks the requested invoice, scopes all details to that invoice, loads details and products in bounded queries, aggregates demand by product, checks stock before writing, and updates details/products/invoice transactionally ([InvoiceController.php](../app/Http/Controllers/Pos/InvoiceController.php):225-305). It rejects mismatched detail IDs/quantities and already-approved invoices. The test covers repeated products, insufficient aggregate stock, foreign invoice detail IDs, tampered quantities, and repeat approval ([InvoiceApprovalRegressionTest.php](../tests/Feature/InvoiceApprovalRegressionTest.php):15-69).
+- **After verification:** On Windows with PHP 8.3.36, Laravel 11.23.5, and in-memory SQLite, the same authorized five-request workloads measured **2, 2, 2, 2, 2** targeted SELECTs for both one and ten lines. The isolated regression-test run reported medians of **2.375 ms** (one line) and **5.567 ms** (ten lines). A full-suite run retained the same query counts but reported 2.247 ms and 7.987 ms; this variation demonstrates that local request timings are noisy. The consistent query-count reduction is verified; no production latency or speedup claim is made.
+- **Measurement method and limits:** The measurement user has `approval.invoice.list`; each workload creates isolated invoice/product fixtures, flushes the query log immediately before each POST, counts SELECTs from `invoice_details` and `products`, and asserts successful response, invoice/detail status, and exact stock. Five requests are run per workload. The synthetic SQLite results are not representative of production concurrency or latency. `lockForUpdate` concurrency behavior was not tested against MySQL.
+
+## Test and audit workflow results
+
+- Final full suite: **41 tests passed, 297 assertions**, with `DB_CONNECTION=sqlite` and `DB_DATABASE=:memory:`.
+- Focused purchase and invoice regression suites pass; active regression tests assert corrected behavior rather than preserving the vulnerabilities.
+- PHP syntax checks passed for all changed controllers, migrations, and feature tests. `node --check public/backend/assets/js/code.js` and `git diff --check` passed.
+- Focused Laravel Pint check passed for the new invoice regression test. Repository-wide `pint --test` reported 34 style issues across 91 files; no broad auto-format was run.
+- All five installed audit skills (security, performance, database, architecture, and testing) were reapplied manually. `php artisan list --raw` confirmed the optional `auditor:*` commands are unavailable; none were run or treated as a clean audit.
+- No dependencies or lockfiles changed. The setup-time Composer/npm advisory counts in `BASELINE.md` remain separate dependency warnings; no post-fix dependency scan or update was performed.
+
+## Remaining limitations and out-of-scope observations
+
+- `SEC-003` in the historical security report remains suspected: the login template contains credential-like prefilled values, but their validity was not established. It was outside the five authorized fixes and is not represented as a confirmed credential exposure.
+- Other integer references in invoice/payment schema were noted in the historical database report but were outside the purchase-reference fix.
+- The new purchase and invoice-delete migrations have not been applied to the ignored working SQLite database. Deployment must review existing data, run migrations in the intended environment, and assign permissions deliberately.
+- No external site, production database, production-like dataset, or production performance workload was used.

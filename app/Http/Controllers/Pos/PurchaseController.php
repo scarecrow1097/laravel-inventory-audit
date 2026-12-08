@@ -23,6 +23,7 @@ class PurchaseController extends Controller implements HasMiddleware
 
             new Middleware('permission:manage.purchase.menu', only: ['PurchaseAll']),
             new Middleware('permission:all.purchase.add', only: ['PurchaseAdd']),
+            new Middleware('permission:all.purchase.add', only: ['PurchaseStore']),
             new Middleware('permission:all.purchase.list', only: ['PurchaseAll']),
             new Middleware('permission:all.purchase.delete', only: ['PurchaseDelete']),
 

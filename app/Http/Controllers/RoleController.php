@@ -17,8 +17,10 @@ class RoleController extends Controller implements HasMiddleware
 
             new Middleware('permission:all.role.submenu', only: ['index']),
             new Middleware('permission:all.role.add', only: ['create']),
+            new Middleware('permission:all.role.add', only: ['store']),
             new Middleware('permission:all.role.list', only: ['index']),
             new Middleware('permission:all.role.edit', only: ['edit']),
+            new Middleware('permission:all.role.edit', only: ['update']),
             new Middleware('permission:all.role.delete', only: ['destroy']),
 
             // new Middleware('permission:all.role.has.permission.delete', only: ['delete']),
@@ -52,6 +54,10 @@ class RoleController extends Controller implements HasMiddleware
         ]);
 
         if($validator->passes()){
+
+            if (strcasecmp(trim($request->role_name), 'Super Admin') === 0 && ! $request->user()->hasRole('Super Admin')) {
+                abort(403);
+            }
 
             $role = new Role();
             $role->name = $request->role_name;
@@ -120,6 +126,13 @@ class RoleController extends Controller implements HasMiddleware
 
         if($validator->passes()){
 
+            if (
+                ! $request->user()->hasRole('Super Admin')
+                && ($role->name === 'Super Admin' || strcasecmp(trim($request->role_name), 'Super Admin') === 0)
+            ) {
+                abort(403);
+            }
+
             $role->name = $request->role_name;
             $role->save();
 
@@ -159,6 +172,10 @@ class RoleController extends Controller implements HasMiddleware
 
             return redirect()->route('roles')->with($notification);
 
+        }
+
+        if ($role->name === 'Super Admin' && ! request()->user()->hasRole('Super Admin')) {
+            abort(403);
         }
 
         $role->delete();

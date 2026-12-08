@@ -20,8 +20,10 @@ class SupplierController extends Controller implements HasMiddleware
 
             new Middleware('permission:manage.supplier.menu', only: ['SupplierAll']),
             new Middleware('permission:supplier.add', only: ['SupplierAdd']),
+            new Middleware('permission:supplier.add', only: ['SupplierStore']),
             new Middleware('permission:supplier.list', only: ['SupplierAll']),
             new Middleware('permission:supplier.edit', only: ['SupplierEdit']),
+            new Middleware('permission:supplier.edit', only: ['SupplierUpdate']),
             new Middleware('permission:supplier.delete', only: ['SupplierDelete']),
 
         ];

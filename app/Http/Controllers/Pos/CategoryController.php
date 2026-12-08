@@ -20,6 +20,7 @@ class CategoryController extends Controller implements HasMiddleware
             new Middleware('permission:category.list', only: ['CategoryAll']),
             new Middleware('permission:category.edit', only: ['CategoryEdit']),
             new Middleware('permission:category.add', only: ['CategoryStore']),
+            new Middleware('permission:category.edit', only: ['CategoryUpdate']),
             new Middleware('permission:category.delete', only: ['CategoryDelete']),
         ];
 

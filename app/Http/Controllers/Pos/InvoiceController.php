@@ -38,11 +38,12 @@ class InvoiceController extends Controller implements HasMiddleware
             new Middleware('permission:daily.invoice.report', only: ['DailyInvoicePdf']),
             new Middleware('permission:daily.invoice.report.list', only: ['DailyInvoiceReport']),
             new Middleware('permission:invoice.add', only: ['InvoiceAdd']),
+            new Middleware('permission:invoice.add', only: ['InvoiceStore']),
+            new Middleware('permission:approval.invoice.list', only: ['ApprovalStore']),
+            new Middleware('permission:invoice.delete', only: ['InvoiceDelete']),
             new Middleware('permission:print.invoice', only: ['PrintInvoice']),
 
             new Middleware('permission:print.invoice.list', only: ['PrintInvoiceList']),
-
-            // new Middleware('permission:invoice.delete', only: ['InvoiceDelete']), todo: need to add permission
 
         ];
 

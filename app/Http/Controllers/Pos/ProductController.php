@@ -22,8 +22,10 @@ class ProductController extends Controller implements HasMiddleware
 
             new Middleware('permission:manage.product.menu', only: ['ProductAll']),
             new Middleware('permission:product.add', only: ['ProductAdd']),
+            new Middleware('permission:product.add', only: ['ProductStore']),
             new Middleware('permission:product.list', only: ['ProductAll']),
             new Middleware('permission:product.edit', only: ['ProductEdit']),
+            new Middleware('permission:product.edit', only: ['ProductUpdate']),
             new Middleware('permission:product.delete', only: ['ProductDelete']),
 
         ];

@@ -19,8 +19,10 @@ class UnitController extends Controller implements HasMiddleware
 
             new Middleware('permission:manage.unit.menu', only: ['UnitAll']),
             new Middleware('permission:unit.add', only: ['UnitAdd']),
+            new Middleware('permission:unit.add', only: ['UnitStore']),
             new Middleware('permission:unit.list', only: ['UnitAll']),
             new Middleware('permission:unit.edit', only: ['UnitEdit']),
+            new Middleware('permission:unit.edit', only: ['UnitUpdate']),
             new Middleware('permission:unit.delete', only: ['UnitDelete']),
 
         ];

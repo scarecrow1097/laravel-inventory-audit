@@ -27,11 +27,14 @@ class CustomerController extends Controller implements HasMiddleware
             new Middleware('permission:all.customer.list', only: ['CustomerAll']),
             new Middleware('permission:all.customer.edit', only: ['CustomerEdit']),
             new Middleware('permission:all.customer.add', only: ['CustomerAdd']),
+            new Middleware('permission:all.customer.add', only: ['CustomerStore']),
+            new Middleware('permission:all.customer.edit', only: ['CustomerUpdate']),
             new Middleware('permission:all.customer.delete', only: ['CustomerDelete']),
 
 
             new Middleware('permission:credit.customer.submenu', only: ['CreditCustomer']),
             new Middleware('permission:credit.customer.edit', only: ['CustomerEditInvoice']),
+            new Middleware('permission:credit.customer.edit', only: ['CustomerUpdateInvoice']),
             new Middleware('permission:credit.customer.list', only: ['CreditCustomer']),
             new Middleware('permission:credit.customer.print', only: ['CreditCustomerPrintPdf']),
             new Middleware('permission:credit.customer.view', only: ['CustomerInvoiceDetails']),

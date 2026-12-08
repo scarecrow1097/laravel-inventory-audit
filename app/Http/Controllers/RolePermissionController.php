@@ -20,6 +20,8 @@ class RolePermissionController extends Controller implements HasMiddleware
             new Middleware('permission:all.role.has.permission.submenu', only: ['index']),
             new Middleware('permission:all.role.has.permission.list', only: ['index']),
             new Middleware('permission:all.role.has.permission.edit', only: ['edit']),
+            new Middleware('permission:all.role.has.permission.edit', only: ['store']),
+            new Middleware('permission:all.role.has.permission.edit', only: ['update']),
             new Middleware('permission:manage.role.permission.menu', only: ['index']),
 
             // new Middleware('permission:assign.permission.add', only: ['create']),
@@ -57,8 +59,9 @@ class RolePermissionController extends Controller implements HasMiddleware
     public function store(Request $request){
 
         $validator = Validator::make($request->all(), [
-            'role_id' => 'required',
-            'permission' => 'required',
+            'role_id' => 'required|exists:roles,id',
+            'permission' => 'required|array',
+            'permission.*' => 'required|exists:permissions,name',
         ]);
 
         if ($validator->fails()) {
@@ -73,6 +76,7 @@ class RolePermissionController extends Controller implements HasMiddleware
         }
 
         $role = Role::findById($request->role_id);
+        $this->ensureCanAssignPermissions($request, $role, $request->permission);
 
         foreach($request->permission as $name){
             $role->givePermissionTo($name);
@@ -144,6 +148,8 @@ class RolePermissionController extends Controller implements HasMiddleware
             return redirect()->route('role.permissions')->with($notification);
         }
 
+        $this->ensureCanAssignPermissions($request, $role, $request->permission);
+
         $role->syncPermissions($request->permission);
 
         $notification = array(
@@ -153,6 +159,23 @@ class RolePermissionController extends Controller implements HasMiddleware
 
         return redirect()->route('role.permissions')->with($notification);
 
+    }
+
+    private function ensureCanAssignPermissions(Request $request, Role $role, array $permissionNames): void
+    {
+        $actor = $request->user();
+        if ($actor->hasRole('Super Admin')) {
+            return;
+        }
+
+        if ($role->name === 'Super Admin') {
+            abort(403);
+        }
+
+        $actorPermissions = $actor->getAllPermissions()->pluck('name')->all();
+        if (array_diff($permissionNames, $actorPermissions) !== []) {
+            abort(403);
+        }
     }
 
 

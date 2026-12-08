@@ -21,6 +21,7 @@ class PermissionController extends Controller implements HasMiddleware
             new Middleware('permission:all.permission.list', only: ['index']),
             new Middleware('permission:all.permission.edit', only: ['edit']),
             new Middleware('permission:all.permission.delete', only: ['destroy']),
+            new Middleware('role:Super Admin', only: ['store', 'update', 'destroy']),
 
             new Middleware('permission:assign.permission.add', only: ['create']),
             new Middleware('permission:assign.permission.submenu', only: ['index']),

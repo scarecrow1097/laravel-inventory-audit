@@ -34,6 +34,8 @@ class AdminController extends Controller implements HasMiddleware
             new Middleware('permission:admin.list', only: ['index']),
             new Middleware('permission:admin.edit', only: ['edit']),
             new Middleware('permission:admin.delete', only: ['delete']),
+            new Middleware('permission:admin.add', only: ['store']),
+            new Middleware('permission:admin.edit', only: ['update']),
 
         ];
 
@@ -63,7 +65,7 @@ class AdminController extends Controller implements HasMiddleware
             'username' => 'required|unique:users,username',
             'password' => 'required|min:5',
             'confirm_password' => 'required|same:password',
-            'role' => 'required'
+            'role' => 'required|exists:roles,name'
         ]);
 
         if($validator->fails()){
@@ -74,6 +76,9 @@ class AdminController extends Controller implements HasMiddleware
 
             return redirect()->back()->withErrors($validator)->withInput()->with($notification);
         }
+
+        $role = Role::findByName($request->role);
+        $this->ensureAssignableRole($request, $role);
 
         $data = new User();
         $data->name = $request->name;
@@ -121,7 +126,7 @@ class AdminController extends Controller implements HasMiddleware
             'name' => 'required',
             'email' => 'required|email|unique:users,email,'.$id,
             'username' => 'required|unique:users,username,'.$id,
-            'role' => 'required'
+            'role' => 'required|exists:roles,name'
         ]);
 
         if($validator->fails()){
@@ -142,6 +147,12 @@ class AdminController extends Controller implements HasMiddleware
             );
 
             return redirect()->route('admin.all')->with($notification);
+        }
+
+        $role = Role::findByName($request->role);
+        $this->ensureAssignableRole($request, $role);
+        if ($data->hasRole('Super Admin') && ! $request->user()->hasRole('Super Admin')) {
+            abort(403);
         }
 
         $data->name = $request->name;
@@ -329,8 +340,23 @@ class AdminController extends Controller implements HasMiddleware
             return redirect()->back();
         }
 
-
     }
 
+    private function ensureAssignableRole(Request $request, Role $role): void
+    {
+        $actor = $request->user();
+        if ($actor->hasRole('Super Admin')) {
+            return;
+        }
+
+        if ($role->name === 'Super Admin') {
+            abort(403);
+        }
+
+        $actorPermissions = $actor->getAllPermissions()->pluck('name')->all();
+        if ($role->permissions->pluck('name')->diff($actorPermissions)->isNotEmpty()) {
+            abort(403);
+        }
+    }
 
 }

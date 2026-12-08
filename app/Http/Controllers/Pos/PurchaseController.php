@@ -92,10 +92,64 @@ class PurchaseController extends Controller implements HasMiddleware
             }
 
             $lineCount = count($categoryIds);
+            if ($lineCount === 0) {
+                return;
+            }
+
+            $lineKeys = array_keys($categoryIds);
+            $sortedLineKeys = $lineKeys;
+            sort($sortedLineKeys);
+            if ($sortedLineKeys !== range(0, $lineCount - 1)) {
+                $validator->errors()->add('category_id', 'Purchase line indexes must be consecutive.');
+
+                return;
+            }
+
             foreach (['date', 'purchase_no', 'supplier_id', 'product_id', 'buying_qty', 'unit_price', 'buying_price', 'description'] as $field) {
                 $values = $request->input($field);
                 if (! is_array($values) || count($values) !== $lineCount) {
                     $validator->errors()->add($field, 'Every purchase line must include this value.');
+                    continue;
+                }
+
+                $fieldKeys = array_keys($values);
+                sort($fieldKeys);
+                if ($fieldKeys !== $sortedLineKeys) {
+                    $validator->errors()->add($field, 'Purchase line indexes must match.');
+                }
+            }
+
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $supplierIds = array_map('intval', $request->input('supplier_id'));
+            $categoryIds = array_map('intval', $categoryIds);
+            $productIds = array_map('intval', $request->input('product_id'));
+            $existingSupplierIds = Supplier::whereKey($supplierIds)->pluck('id')->map(static fn ($id): int => (int) $id)->all();
+            $existingCategoryIds = Category::whereKey($categoryIds)->pluck('id')->map(static fn ($id): int => (int) $id)->all();
+            $products = Product::whereKey($productIds)
+                ->get(['id', 'supplier_id', 'category_id'])
+                ->keyBy('id');
+
+            foreach ($lineKeys as $index) {
+                if (! in_array($supplierIds[$index], $existingSupplierIds, true)) {
+                    $validator->errors()->add("supplier_id.$index", 'The selected supplier does not exist.');
+                }
+                if (! in_array($categoryIds[$index], $existingCategoryIds, true)) {
+                    $validator->errors()->add("category_id.$index", 'The selected category does not exist.');
+                }
+
+                $product = $products->get($productIds[$index]);
+                if ($product === null) {
+                    $validator->errors()->add("product_id.$index", 'The selected product does not exist.');
+                    continue;
+                }
+                if ((int) $product->supplier_id !== $supplierIds[$index]) {
+                    $validator->errors()->add("supplier_id.$index", 'The selected product does not belong to this supplier.');
+                }
+                if ((int) $product->category_id !== $categoryIds[$index]) {
+                    $validator->errors()->add("category_id.$index", 'The selected product does not belong to this category.');
                 }
             }
         });

@@ -3,8 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Purchase;
+use App\Models\Product;
+use App\Models\Category;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Spatie\Permission\Models\Permission;
@@ -48,6 +52,71 @@ class PurchaseWorkflowRegressionTest extends TestCase
             ->assertSessionHasErrors('product_id');
 
         $this->assertDatabaseCount('purchases', 0);
+    }
+
+    public function test_nonexistent_purchase_references_are_rejected_before_writing(): void
+    {
+        $this->actingAs($this->purchaseWriter());
+
+        $this->post('/admin/purchase/store', $this->purchaseBatch(
+            [987654],
+            [987655],
+            [987656],
+            ['PURCHASE-MISSING-REFERENCES'],
+        ))
+            ->assertRedirect()
+            ->assertSessionHasErrors(['supplier_id.0', 'category_id.0', 'product_id.0']);
+
+        $this->assertDatabaseCount('purchases', 0);
+    }
+
+    public function test_product_must_match_selected_supplier_and_category(): void
+    {
+        $this->actingAs($this->purchaseWriter());
+        [$supplierId, $categoryId] = $this->createProductFixture();
+        [$otherSupplierId, $otherCategoryId, $otherProductId] = $this->createProductFixture();
+
+        $this->post('/admin/purchase/store', $this->purchaseBatch(
+            [$supplierId],
+            [$categoryId],
+            [$otherProductId],
+            ['PURCHASE-MISMATCHED-PRODUCT'],
+        ))
+            ->assertRedirect()
+            ->assertSessionHasErrors(['supplier_id.0', 'category_id.0']);
+
+        $this->assertDatabaseCount('purchases', 0);
+    }
+
+    public function test_referenced_records_cannot_be_deleted_while_purchase_exists(): void
+    {
+        $this->actingAs($this->purchaseWriter());
+        [$supplierId, $categoryId, $productId] = $this->createProductFixture();
+        $this->post('/admin/purchase/store', $this->purchaseBatch(
+            [$supplierId],
+            [$categoryId],
+            [$productId],
+            ['PURCHASE-PRESERVE-REFERENCES'],
+        ))->assertRedirect();
+
+        foreach ([
+            [Supplier::class, $supplierId],
+            [Category::class, $categoryId],
+            [Product::class, $productId],
+        ] as [$model, $id]) {
+            $deleteFailed = false;
+            try {
+                $model::findOrFail($id)->delete();
+            } catch (QueryException) {
+                $deleteFailed = true;
+            }
+            $this->assertTrue($deleteFailed);
+        }
+
+        $this->assertDatabaseCount('purchases', 1);
+        $this->assertDatabaseHas('products', ['id' => $productId]);
+        $this->assertDatabaseHas('categories', ['id' => $categoryId]);
+        $this->assertDatabaseHas('suppliers', ['id' => $supplierId]);
     }
 
     public function test_second_save_failure_rolls_back_the_entire_valid_batch(): void

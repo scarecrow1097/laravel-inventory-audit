@@ -41,7 +41,6 @@ class AuthorizationRegressionTest extends TestCase
             ['POST', '/admin/purchase/store'],
             ['POST', '/admin/invoice/store'],
             ['POST', '/admin/approval/store/1'],
-            ['GET', '/admin/invoice/delete/1'],
         ];
 
         foreach ($requests as [$method, $uri]) {
@@ -50,6 +49,23 @@ class AuthorizationRegressionTest extends TestCase
 
         $this->assertDatabaseMissing('roles', ['name' => 'Super Admin']);
         $this->assertSame(0, DB::table('purchases')->count());
+    }
+
+    public function test_invoice_delete_requires_delete_method_and_permission(): void
+    {
+        $now = now();
+        $invoiceId = DB::table('invoices')->insertGetId([
+            'invoice_no' => 'DENIED-INVOICE',
+            'date' => $now->toDateString(),
+            'status' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $this->actingAs(User::factory()->create());
+
+        $this->get('/admin/invoice/delete/'.$invoiceId)->assertMethodNotAllowed();
+        $this->delete('/admin/invoice/delete/'.$invoiceId)->assertForbidden();
+        $this->assertDatabaseHas('invoices', ['id' => $invoiceId]);
     }
 
     public function test_authorized_admin_can_manage_users_only_within_their_privileges(): void
@@ -218,7 +234,7 @@ class AuthorizationRegressionTest extends TestCase
         $this->assertDatabaseHas('invoice_details', ['id' => $detailId, 'status' => 1]);
         $this->assertDatabaseHas('products', ['id' => $productId, 'quantity' => 8]);
 
-        $this->get('/admin/invoice/delete/'.$invoiceId)->assertRedirect();
+        $this->delete('/admin/invoice/delete/'.$invoiceId)->assertRedirect();
         $this->assertDatabaseMissing('invoices', ['id' => $invoiceId]);
     }
 

@@ -173,7 +173,7 @@ Route::middleware('auth')->group(function () {
 
             Route::post('/invoice/store', 'InvoiceStore')->name('invoice.store');
 
-            Route::get('/invoice/delete/{id}', 'InvoiceDelete')->name('invoice.delete');
+            Route::delete('/invoice/delete/{id}', 'InvoiceDelete')->name('invoice.delete');
 
             Route::get('/invoice/pending/list', 'PendingList')->name('invoice.pending.list');
 

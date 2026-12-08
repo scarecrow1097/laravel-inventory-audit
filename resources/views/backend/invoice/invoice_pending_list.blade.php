@@ -74,7 +74,13 @@
 
                                                 <a href="{{ route('invoice.approve',$item->id) }}" class="btn btn-success btn-sm" title="Approve Data"> <i class="fas fa-check-circle"></i></a>
 
-                                                <a href="{{ route('invoice.delete',$item->id) }}" class="btn btn-danger btn-sm" title="Delete Data" id="delete"> <i class="fas fa-trash-alt"></i></a>
+                                                <form method="POST" action="{{ route('invoice.delete', $item->id) }}" class="d-inline" data-confirm-delete>
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" class="btn btn-danger btn-sm" title="Delete Data">
+                                                        <i class="fas fa-trash-alt"></i>
+                                                    </button>
+                                                </form>
 
                                             @endif
 

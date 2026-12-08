@@ -223,49 +223,96 @@ class InvoiceController extends Controller implements HasMiddleware
     }
 
     public function ApprovalStore(Request $request,$id){
+        $validated = $request->validate([
+            'selling_qty' => 'required|array|min:1',
+            'selling_qty.*' => 'required|numeric|gt:0',
+        ]);
 
-        foreach($request->selling_qty as $key => $val){
+        $submittedIds = array_keys($validated['selling_qty']);
+        foreach ($submittedIds as $detailId) {
+            if (filter_var($detailId, FILTER_VALIDATE_INT) === false || (int) $detailId < 1) {
+                abort(422, 'Invalid invoice detail reference.');
+            }
+        }
+        $submittedIds = array_map('intval', $submittedIds);
 
-            // dd($key);
-            $invoice_details = InvoiceDetail::where('id',$key)->first();
-            // dd($invoice_details);
-            $product = Product::where('id',$invoice_details->product_id)->first();
-
-            if($product->quantity < $request->selling_qty[$key]){
-                $notification = array(
-                    'message' => 'Sorry you approve maximum value',
-                    'alert-type' => 'error',
-                );
-
-                return redirect()->back()->with($notification);
+        $approved = DB::transaction(function () use ($validated, $submittedIds, $id): bool {
+            $invoice = Invoice::whereKey($id)->lockForUpdate()->firstOrFail();
+            if ((int) $invoice->status !== 0) {
+                abort(409, 'This invoice has already been approved.');
             }
 
-        } // todo: End foreach
+            $details = InvoiceDetail::where('invoice_id', $invoice->id)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+            $invoiceDetailIds = $details->keys()->map(static fn ($detailId): int => (int) $detailId)->all();
+            $sortedSubmittedIds = $submittedIds;
+            sort($sortedSubmittedIds);
+            sort($invoiceDetailIds);
 
-        $invoice = Invoice::findOrFail($id);
-        $invoice->updated_by = Auth::user()->id;
-        $invoice->status = '1';
+            if ($sortedSubmittedIds !== $invoiceDetailIds) {
+                abort(422, 'The submitted invoice details do not match this invoice.');
+            }
 
-        DB::transaction(function() use($request, $invoice){
+            $productIds = $details->pluck('product_id')->map(static fn ($productId): int => (int) $productId)->unique()->values();
+            $products = Product::whereKey($productIds)
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
 
-            foreach($request->selling_qty as $key => $val){
+            $quantitiesByProduct = [];
+            foreach ($details as $detail) {
+                if ((int) $detail->status !== 0) {
+                    abort(409, 'This invoice contains an already approved detail.');
+                }
 
-                $invoice_details = InvoiceDetail::where('id',$key)->first();
+                $detailId = (int) $detail->id;
+                $submittedQuantity = (float) $validated['selling_qty'][$detailId];
+                $storedQuantity = (float) $detail->selling_qty;
+                if ($submittedQuantity !== $storedQuantity) {
+                    abort(422, 'Submitted quantities must match the invoice details.');
+                }
 
-                $invoice_details->status = '1';
-                $invoice_details->save();
+                $productId = (int) $detail->product_id;
+                if (! $products->has($productId)) {
+                    abort(422, 'An invoice product no longer exists.');
+                }
+                $quantitiesByProduct[$productId] = ($quantitiesByProduct[$productId] ?? 0) + $storedQuantity;
+            }
 
-                $product = Product::where('id',$invoice_details->product_id)->first();
+            foreach ($quantitiesByProduct as $productId => $requiredQuantity) {
+                if ((float) $products->get($productId)->quantity < $requiredQuantity) {
+                    return false;
+                }
+            }
 
-                $product->quantity  = ((float) $product->quantity) - ((float) $request->selling_qty[$key]);
+            foreach ($details as $detail) {
+                $detail->status = 1;
+                $detail->save();
+            }
 
+            foreach ($quantitiesByProduct as $productId => $requiredQuantity) {
+                $product = $products->get($productId);
+                $product->quantity = (float) $product->quantity - $requiredQuantity;
                 $product->save();
+            }
 
-            } //todo: End foreach
-
+            $invoice->updated_by = Auth::id();
+            $invoice->status = 1;
             $invoice->save();
 
+            return true;
         });
+
+        if (! $approved) {
+            $notification = [
+                'message' => 'Sorry you approve maximum value',
+                'alert-type' => 'error',
+            ];
+
+            return redirect()->back()->with($notification);
+        }
 
         $notification = array(
             'message' => 'Invoice Approve Successfully',

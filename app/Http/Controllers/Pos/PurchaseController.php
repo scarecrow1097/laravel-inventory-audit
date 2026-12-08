@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Pos;
 
-use Carbon\Carbon;
 use App\Models\Unit;
 use App\Models\Product;
 use App\Models\Category;
@@ -10,7 +9,8 @@ use App\Models\Purchase;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 
@@ -64,43 +64,62 @@ class PurchaseController extends Controller implements HasMiddleware
 
     public function PurchaseStore(Request $request)
     {
+        $validator = Validator::make($request->all(), [
+            'date' => 'required|array|min:1',
+            'date.*' => 'required|date',
+            'purchase_no' => 'required|array|min:1',
+            'purchase_no.*' => 'required|string|max:255',
+            'supplier_id' => 'required|array|min:1',
+            'supplier_id.*' => 'required|integer|min:1',
+            'category_id' => 'required|array|min:1',
+            'category_id.*' => 'required|integer|min:1',
+            'product_id' => 'required|array|min:1',
+            'product_id.*' => 'required|integer|min:1',
+            'buying_qty' => 'required|array|min:1',
+            'buying_qty.*' => 'required|numeric|gt:0',
+            'unit_price' => 'required|array|min:1',
+            'unit_price.*' => 'required|numeric|gte:0',
+            'buying_price' => 'required|array|min:1',
+            'buying_price.*' => 'required|numeric|gte:0',
+            'description' => 'required|array|min:1',
+            'description.*' => 'nullable|string',
+        ]);
 
-        if ($request->category_id == null) {
-
-            $notification = array(
-                'message' => 'Sorry you do not select any item',
-                'alert-type' => 'error',
-            );
-
-            return redirect()->back()->with($notification);
-
-        } else {
-
-            $count_category = count($request->category_id);
-
-            for ($i = 0; $i < $count_category; $i++) {
-
-                $purchase = new Purchase();
-                $purchase->date = date('Y-m-d',
-                    strtotime($request->date[$i]));
-                $purchase->purchase_no = $request->purchase_no[$i];
-                $purchase->supplier_id = $request->supplier_id[$i];
-                $purchase->category_id = $request->category_id[$i];
-
-                $purchase->product_id = $request->product_id[$i];
-                $purchase->buying_qty = $request->buying_qty[$i];
-                $purchase->unit_price = $request->unit_price[$i];
-                $purchase->buying_price = $request->buying_price[$i];
-                $purchase->description = $request->description[$i];
-
-                $purchase->created_by = Auth::user()->id;
-                $purchase->status = '0';
-                $purchase->created_at = Carbon::now();
-                $purchase->save();
-
+        $validator->after(function ($validator) use ($request): void {
+            $categoryIds = $request->input('category_id');
+            if (! is_array($categoryIds)) {
+                return;
             }
 
-        } //todo: end for loop
+            $lineCount = count($categoryIds);
+            foreach (['date', 'purchase_no', 'supplier_id', 'product_id', 'buying_qty', 'unit_price', 'buying_price', 'description'] as $field) {
+                $values = $request->input($field);
+                if (! is_array($values) || count($values) !== $lineCount) {
+                    $validator->errors()->add($field, 'Every purchase line must include this value.');
+                }
+            }
+        });
+
+        $validated = $validator->validate();
+        $lineCount = count($validated['category_id']);
+
+        DB::transaction(function () use ($validated, $lineCount, $request): void {
+            for ($i = 0; $i < $lineCount; $i++) {
+                $purchase = new Purchase();
+                $purchase->date = $validated['date'][$i];
+                $purchase->purchase_no = $validated['purchase_no'][$i];
+                $purchase->supplier_id = $validated['supplier_id'][$i];
+                $purchase->category_id = $validated['category_id'][$i];
+                $purchase->product_id = $validated['product_id'][$i];
+                $purchase->buying_qty = $validated['buying_qty'][$i];
+                $purchase->unit_price = $validated['unit_price'][$i];
+                $purchase->buying_price = $validated['buying_price'][$i];
+                $purchase->description = $validated['description'][$i];
+                $purchase->created_by = $request->user()->id;
+                $purchase->status = 0;
+                $purchase->save();
+            }
+        });
 
         $notification = array(
             'message' => 'Purchase Added Successfully',
@@ -108,44 +127,6 @@ class PurchaseController extends Controller implements HasMiddleware
         );
 
         return redirect()->route('purchase.all')->with($notification);
-
-        // todo: copilot version
-        // if (is_array($request->category_id) && count($request->category_id) > 0) {
-        //     $count_category = count($request->category_id);
-
-        //     for ($i = 0; $i < $count_category; $i++) {
-        //         if (isset($request->date[$i], $request->purchase_no[$i], $request->supplier_id[$i], $request->category_id[$i], $request->product_id[$i], $request->buying_qty[$i], $request->unit_price[$i], $request->buying_price[$i], $request->description[$i])) {
-        //             $purchase = new Purchase();
-        //             $purchase->date = date('Y-m-d', strtotime($request->date[$i]));
-        //             $purchase->purchase_no = $request->purchase_no[$i];
-        //             $purchase->supplier_id = $request->supplier_id[$i];
-        //             $purchase->category_id = $request->category_id[$i];
-        //             $purchase->product_id = $request->product_id[$i];
-        //             $purchase->buying_qty = $request->buying_qty[$i];
-        //             $purchase->unit_price = $request->unit_price[$i];
-        //             $purchase->buying_price = $request->buying_price[$i];
-        //             $purchase->description = $request->description[$i];
-        //             $purchase->created_by = Auth::user()->id;
-        //             $purchase->status = '0';
-        //             $purchase->created_at = Carbon::now();
-        //             $purchase->save(); // Don't forget to save the purchase
-        //         }
-        //     }
-
-        //     $notification = array(
-        //         'message' => 'Purchase Added Successfully',
-        //         'alert-type' => 'success'
-        //     );
-
-        //     return redirect()->route('purchase.all')->with($notification);
-        // } else {
-        //     $notification = array(
-        //         'message' => 'Sorry you do not select any item',
-        //         'alert-type' => 'error'
-        //     );
-
-        //     return redirect()->back()->with($notification);
-        // }
 
     } // todo: end method
 

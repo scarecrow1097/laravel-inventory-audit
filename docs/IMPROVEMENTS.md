@@ -61,7 +61,7 @@ they have not been overwritten with post-fix claims.
 
 ## Test and audit workflow results
 
-- Final full suite: **41 tests passed, 297 assertions**, with `DB_CONNECTION=sqlite` and `DB_DATABASE=:memory:`.
+- Initial five-fix suite before the review follow-up: **41 tests passed, 297 assertions**, with in-memory SQLite.
 - Focused purchase and invoice regression suites pass; active regression tests assert corrected behavior rather than preserving the vulnerabilities.
 - PHP syntax checks passed for all changed controllers, migrations, and feature tests. `node --check public/backend/assets/js/code.js` and `git diff --check` passed.
 - Focused Laravel Pint check passed for the new invoice regression test. Repository-wide `pint --test` reported 34 style issues across 91 files; no broad auto-format was run.
@@ -74,3 +74,32 @@ they have not been overwritten with post-fix claims.
 - Other integer references in invoice/payment schema were noted in the historical database report but were outside the purchase-reference fix.
 - The new purchase and invoice-delete migrations have not been applied to the ignored working SQLite database. Deployment must review existing data, run migrations in the intended environment, and assign permissions deliberately.
 - No external site, production database, production-like dataset, or production performance workload was used.
+
+## Review follow-up: reproducible setup, test isolation, and restricted deletes
+
+### Reproducible local setup
+
+- Updated `README.md` to identify and link the upstream project for attribution without instructing readers to clone it for the audited fixes.
+- Added Windows/PowerShell setup instructions using `composer install`, `npm.cmd ci`, SQLite, migrations, and the locked dependency manifests.
+- Added `app:provision-super-admin`, an Artisan-only command that requires `APP_ENV=local`, prompts for identity fields, uses hidden password prompts, refuses if a Super Admin already exists, hashes the password, assigns the role transactionally, and marks the locally provisioned account verified. It does not expose an HTTP setup route or contain default credentials.
+- Linked the historical audit reports, skills source/license record, and this improvements report from the README.
+- **Disposable setup verification:** On Windows with PHP 8.3.36 and Laravel 11.23.5, all migrations (including both audit migrations) ran successfully from a clean, separate SQLite file. The provisioning command was executed with scripted interactive answers against that database. A real local HTTP login using the created account, session cookie, and CSRF token reached `/dashboard` with HTTP 200. The temporary account password was generated for this verification and was not recorded. The temporary database and verification helper were removed.
+- **Interactive prompt limitation:** The command's password uses Symfony's hidden `secret` prompt, and the command workflow is covered by feature tests. Direct keyboard/password-mask behavior was not manually exercised in a terminal.
+
+### Safe PHPUnit defaults
+
+- Replaced the PHPUnit MySQL target with SQLite `:memory:` settings and added a `Tests\TestCase::createApplication()` override that forces those settings before Laravel boots. A runtime guard fails if any test application is not using in-memory SQLite.
+- Intentionally ran the focused regression tests while the parent process specified `DB_CONNECTION=mysql` and `DB_DATABASE=laravel_inventory_management`. The restricted-delete and provisioning/login test files passed after the early override was added; no MySQL connection was used. This confirms those unsafe inherited variables cannot direct the test application to the development database.
+- MySQL migration/runtime behavior remains untested and is not implied by SQLite results.
+
+### Graceful handling of restricted purchase-reference deletion
+
+- Product, supplier, and category delete handlers now translate recognized foreign-key constraint violations into an error notification explaining that existing purchase records reference the resource. Other `QueryException`s are rethrown; the foreign keys and purchase data remain unchanged.
+- Added an HTTP regression using a user granted all three delete permissions. It verifies all three endpoints explain the restriction and that the purchase, product, supplier, and category rows remain present. The test passed with **13 assertions** on in-memory SQLite.
+
+### Follow-up checks
+
+- Provisioning-command feature tests, including non-local refusal and login/dashboard access, passed: **2 tests, 19 assertions**.
+- Final full suite after this follow-up: **44 tests passed, 329 assertions**. It was run once with inherited `DB_CONNECTION=mysql` and `DB_DATABASE=laravel_inventory_management`; the early test-app override kept execution on in-memory SQLite, and the runtime guard passed.
+- Focused Pint and PHP syntax checks passed for the new setup command, database exception helper, regression tests, and test bootstrap. `git diff --check` passed.
+- No dependencies or lockfiles changed. No changes were made to the working `database/audit.sqlite`; MySQL remains untested.

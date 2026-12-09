@@ -1,6 +1,8 @@
-# Inventory Management System (Laravel)
+# Inventory Management System (Audited Laravel Version)
 
-A modern inventory and sales management application built with Laravel for small and medium businesses.
+An audited local version of the Laravel inventory and sales management application.
+
+This work is based on the upstream project by [alsakib748](https://github.com/alsakib748/Inventory-Management-System-Laravel). The upstream link is attribution and source context only: it does not contain the fixes and audit documentation in this checkout. Use this checkout and its Git history to access the audited changes.
 
 [![Laravel](https://img.shields.io/badge/Laravel-11.x-FF2D20?logo=laravel&logoColor=white)](https://laravel.com)
 [![PHP](https://img.shields.io/badge/PHP-8.2+-777BB4?logo=php&logoColor=white)](https://www.php.net)
@@ -28,44 +30,54 @@ This project helps manage day-to-day inventory operations in one place, includin
 - Image handling: Intervention Image
 - Authorization: `spatie/laravel-permission`
 
-## Requirements
+## Windows Setup (PowerShell)
 
-- PHP 8.2 or higher
-- Composer
-- Node.js and npm
-- MySQL (or SQLite for local/testing)
+Requirements: PHP 8.2+, Composer, and Node.js/npm. PHP's PDO SQLite extension must be enabled. This setup uses SQLite and does not require MySQL.
 
-## Installation
+From the root of this checkout:
 
-```bash
-git clone https://github.com/alsakib748/Inventory-Management-System-Laravel.git
-cd Inventory-Management-System-Laravel
-composer install
-cp .env.example .env
+```powershell
+if (-not (Test-Path .\.env)) {
+    Copy-Item .env.example .env
+}
+composer install --no-interaction
 php artisan key:generate
+if (-not (Test-Path .\database\database.sqlite)) {
+    New-Item -ItemType File -Path .\database\database.sqlite | Out-Null
+}
+npm.cmd ci
+npm.cmd run build
 ```
 
-Update your `.env` database settings, then run:
+In `.env`, keep `APP_ENV=local` and `DB_CONNECTION=sqlite`. Leave `DB_DATABASE` unset (or remove its setting) so Laravel uses this checkout's `database\database.sqlite`. Do not point it at a shared or production database. Then initialize the local schema and create the first administrator:
 
-```bash
-php artisan migrate --seed
-npm install
-npm run build
+```powershell
+php artisan migrate
+php artisan app:provision-super-admin
 ```
 
-For local development:
+The provisioning command is interactive, prompts for the account fields, and hides both password entries. It is an Artisan CLI command restricted to `APP_ENV=local`; no HTTP setup endpoint or default credentials are provided. It refuses to create another Super Admin if one already exists. Do not run `db:seed` for first-admin setup.
 
-```bash
-php artisan serve
-npm run dev
+Start the local server and open the login page:
+
+```powershell
+php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-## Usage
+Browse to `http://127.0.0.1:8000/login` and sign in with the account provisioned above. For frontend development, run `npm.cmd run dev` in a separate PowerShell window.
 
-- Open the app in your browser (default: `http://127.0.0.1:8000`).
-- Sign in with your configured credentials.
-- Start by setting up categories, units, products, suppliers, and customers.
-- Record purchases and create invoices to keep stock and sales data updated.
+The application has also been tested with SQLite. MySQL migration and runtime behavior have not been tested for this audited version.
+
+## Audit Documentation
+
+- [Audit summary](docs/AUDIT_SUMMARY.md)
+- [Security report](docs/SECURITY_REPORT.md)
+- [Performance report](docs/PERFORMANCE_REPORT.md)
+- [Database report](docs/DATABASE_REPORT.md)
+- [Code review and architecture report](docs/CODE_REVIEW_REPORT.md)
+- [Testing report](docs/TESTING_REPORT.md)
+- [Post-fix verification and limitations](docs/IMPROVEMENTS.md)
+- [Audit skill sources and licenses](docs/SKILLS_SOURCES.md)
 
 ## Project Screenshots
 
@@ -101,7 +113,9 @@ npm run dev
 
 ## Testing
 
-```bash
+The PHPUnit configuration forces the test suite onto in-memory SQLite, regardless of inherited `DB_*` environment variables. A test bootstrap guard fails before tests run if the configured connection is not in-memory SQLite. Do not override this isolation.
+
+```powershell
 php artisan test
 ```
 

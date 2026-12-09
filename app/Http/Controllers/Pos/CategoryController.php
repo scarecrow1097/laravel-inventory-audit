@@ -7,6 +7,8 @@ use App\Models\Category;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
+use App\Support\Database\ForeignKeyConstraintViolation;
+use Illuminate\Database\QueryException;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 
@@ -83,7 +85,18 @@ class CategoryController extends Controller implements HasMiddleware
 
     public function CategoryDelete($id){
 
-        Category::findOrFail($id)->delete();
+        try {
+            Category::findOrFail($id)->delete();
+        } catch (QueryException $exception) {
+            if (! ForeignKeyConstraintViolation::causedBy($exception)) {
+                throw $exception;
+            }
+
+            return redirect()->back()->with([
+                'message' => 'This category cannot be deleted because it is referenced by existing purchase records.',
+                'alert-type' => 'error',
+            ]);
+        }
 
         $notification = array(
             'message' => 'Category Deleted Successfully',

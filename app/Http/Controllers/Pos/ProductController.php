@@ -10,6 +10,8 @@ use App\Models\Supplier;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
+use App\Support\Database\ForeignKeyConstraintViolation;
+use Illuminate\Database\QueryException;
 use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Routing\Controllers\Middleware;
 
@@ -111,7 +113,18 @@ class ProductController extends Controller implements HasMiddleware
 
     public function ProductDelete($id){
 
-        Product::findOrFail($id)->delete();
+        try {
+            Product::findOrFail($id)->delete();
+        } catch (QueryException $exception) {
+            if (! ForeignKeyConstraintViolation::causedBy($exception)) {
+                throw $exception;
+            }
+
+            return redirect()->back()->with([
+                'message' => 'This product cannot be deleted because it is referenced by existing purchase records.',
+                'alert-type' => 'error',
+            ]);
+        }
 
         $notification = array(
             'message' => 'Product Deleted Successfully',

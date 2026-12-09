@@ -49,14 +49,14 @@
                             <div class="form-group mb-3 row">
                                 <div class="col-12">
                                     <input class="form-control" type="email" id="email" name="email"
-                                        required="" placeholder="Email" value="***REMOVED***">
+                                        required="" placeholder="Email" value="{{ old('email') }}">
                                 </div>
                             </div>
 
                             <div class="form-group mb-3 row">
                                 <div class="col-12">
                                     <input class="form-control" type="password" required="" id="password"
-                                        name="password" placeholder="Password" value="***REMOVED***">
+                                        name="password" placeholder="Password">
                                 </div>
                             </div>
 

@@ -2,7 +2,7 @@
 
 ## Revision and boundaries
 
-- Audited commit: `2ceca6cb09359e45029263cc2dfa8705fd39710d`; source-level application baseline: `d806c3444b6469ccf7a750ba59aa411c147f3d3a`.
+- Audited commit: `3f5f40f328bb280b4adc0a204199883c3a449c3e`; source-level application baseline: `a2e1147c59a6fbfd95651421868281e85b69738d`.
 - Local-only audit. The live website was not tested. No application code, dependencies, migrations, configuration, or lockfiles were changed.
 - The five installed audit skills' manual workflows were applied. Optional `auditor:*` Artisan commands are not installed; none were run or claimed.
 - All reproductions used disposable in-memory SQLite test data. No database was reset.

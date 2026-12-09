@@ -2,7 +2,7 @@
 
 ## Scope and method
 
-- Audited source revision: `2ceca6cb09359e45029263cc2dfa8705fd39710d`; application source remains unchanged from upstream `d806c3444b6469ccf7a750ba59aa411c147f3d3a`.
+- Audited source revision: `3f5f40f328bb280b4adc0a204199883c3a449c3e`; application source remains unchanged from upstream `a2e1147c59a6fbfd95651421868281e85b69738d`.
 - Local source and route behavior only. The author's live site was not tested.
 - Applied the installed Laravel security skill's authorization, authentication, and sensitive-data checks. The optional `auditor:*` Artisan commands are not installed (`php artisan list --raw` showed no such commands); no such command was run or represented as a result.
 - Reproductions used the temporary audit probe and in-memory SQLite. No application code or dependencies were changed.

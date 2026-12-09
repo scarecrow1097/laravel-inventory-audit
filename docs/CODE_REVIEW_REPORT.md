@@ -2,7 +2,7 @@
 
 ## Scope and method
 
-- Audited source revision: `2ceca6cb09359e45029263cc2dfa8705fd39710d`; application code is unchanged from upstream `d806c3444b6469ccf7a750ba59aa411c147f3d3a`.
+- Audited source revision: `3f5f40f328bb280b4adc0a204199883c3a449c3e`; application code is unchanged from upstream `a2e1147c59a6fbfd95651421868281e85b69738d`.
 - Applied the installed Laravel architecture skill's responsibility, data-flow, and concrete-consequence checks. No style-only refactor or new abstraction is recommended.
 - Optional `auditor:*` commands are unavailable. The finding below was checked against source and an isolated in-memory SQLite request.
 

@@ -2,7 +2,7 @@
 
 ## Scope and method
 
-- Audited source revision: `2ceca6cb09359e45029263cc2dfa8705fd39710d`; application source is unchanged from upstream `d806c3444b6469ccf7a750ba59aa411c147f3d3a`.
+- Audited source revision: `3f5f40f328bb280b4adc0a204199883c3a449c3e`; application source is unchanged from upstream `a2e1147c59a6fbfd95651421868281e85b69738d`.
 - Applied the installed Laravel testing skill's meaningful assertion, authorization-boundary, and workflow-coverage checks.
 - Optional `auditor:*` commands are unavailable and were not run. Tests used local in-memory SQLite via environment overrides; no shared or production database was accessed.
 

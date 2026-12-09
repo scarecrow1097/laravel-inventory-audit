@@ -2,7 +2,7 @@
 
 ## Scope and method
 
-- Audited source revision: `2ceca6cb09359e45029263cc2dfa8705fd39710d`; application migrations and code match the upstream baseline `d806c3444b6469ccf7a750ba59aa411c147f3d3a`.
+- Audited source revision: `3f5f40f328bb280b4adc0a204199883c3a449c3e`; application migrations and code match the upstream baseline `a2e1147c59a6fbfd95651421868281e85b69738d`.
 - Applied the installed Laravel database skill's migration, relationship, constraint, and local-schema checks. Optional `auditor:*` schema commands are unavailable and were not run.
 - SQLite migration support was established during setup: project migrations and seeding completed against the project's isolated SQLite database. This finding was reproduced separately with in-memory SQLite.
 

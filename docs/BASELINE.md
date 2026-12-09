@@ -3,7 +3,7 @@
 ## Repository identity
 
 - Upstream: <https://github.com/alsakib748/Inventory-Management-System-Laravel>
-- Original commit checked out for the audit: `d806c3444b6469ccf7a750ba59aa411c147f3d3a`
+- Original commit checked out for the audit: `a2e1147c59a6fbfd95651421868281e85b69738d`
 - Original branch: `main`
 - The checkout retained the upstream Git history (22 commits at setup).
 - No changes were made to application code or dependencies during setup.

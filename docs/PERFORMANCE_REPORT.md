@@ -2,7 +2,7 @@
 
 ## Scope and method
 
-- Audited source revision: `2ceca6cb09359e45029263cc2dfa8705fd39710d`; application source matches upstream baseline `d806c3444b6469ccf7a750ba59aa411c147f3d3a`.
+- Audited source revision: `3f5f40f328bb280b4adc0a204199883c3a449c3e`; application source matches upstream baseline `a2e1147c59a6fbfd95651421868281e85b69738d`.
 - Applied the installed Laravel performance skill's call-path, query-amplification, and measurement checks.
 - Optional `auditor:*` commands are unavailable; no such command was run. Workload measurements used only the temporary in-memory SQLite audit probe.
 
